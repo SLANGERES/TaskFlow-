@@ -10,6 +10,7 @@ import { taskRoutes } from '../modules/tasks/routes/tasks.routes.js';
 import { commentRoutes } from '../modules/comments/routes/comments.routes.js';
 import { jobRoutes } from '../modules/jobs/routes/jobs.routes.js';
 import { dashboardRoutes } from '../modules/dashboard/routes/dashboard.routes.js';
+import cors from '@fastify/cors';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = fastify({
@@ -25,6 +26,13 @@ export async function buildApp(): Promise<FastifyInstance> {
         : undefined,
     },
   });
+  await app.register(cors, {
+    origin: [
+      'http://localhost:3000',
+      'https://taskflowassignment.onrender.com',
+    ].filter(Boolean),
+    credentials: true,
+  });
 
   // Register cookie support
   await app.register(cookie);
@@ -35,7 +43,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     max: 100,
     timeWindow: '1 minute',
   });
-
+  
   // Register Swagger documentation engine
   await app.register(swagger, {
     openapi: {
