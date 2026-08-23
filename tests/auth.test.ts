@@ -64,6 +64,46 @@ describe('Auth Module Integration Tests', () => {
     expect(body.error).toBe('Email already in use');
   });
 
+  it('should join an existing organization if organizationName matches', async () => {
+    const app = await buildApp();
+
+    // 1. First registration
+    const res1 = await app.inject({
+      method: 'POST',
+      url: '/auth/register',
+      payload: {
+        email: 'user1@example.com',
+        password: 'Password123!',
+        organizationName: 'Google',
+      },
+    });
+    expect(res1.statusCode).toBe(201);
+    const body1 = JSON.parse(res1.body);
+
+    // 2. Second registration with same organizationName
+    const res2 = await app.inject({
+      method: 'POST',
+      url: '/auth/register',
+      payload: {
+        email: 'user2@example.com',
+        password: 'Password123!',
+        organizationName: 'Google',
+      },
+    });
+    expect(res2.statusCode).toBe(201);
+    const body2 = JSON.parse(res2.body);
+
+    // Verify they belong to the same organization
+    expect(body2.organizationId).toBe(body1.organizationId);
+
+    // Verify roles in DB
+    const user2 = await prisma.user.findUnique({
+      where: { email: 'user2@example.com' },
+      include: { memberships: true },
+    });
+    expect(user2!.memberships[0].role).toBe('member');
+  });
+
   it('should log in a user with correct credentials and return tokens', async () => {
     const app = await buildApp();
 

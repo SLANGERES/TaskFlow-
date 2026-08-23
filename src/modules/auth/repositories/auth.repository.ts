@@ -27,9 +27,18 @@ export class AuthRepository {
     orgName: string
   ): Promise<{ user: User; organization: Organization; member: OrgMember }> {
     return prisma.$transaction(async (tx) => {
-      const organization = await tx.organization.create({
-        data: { name: orgName },
+      let organization = await tx.organization.findFirst({
+        where: { name: orgName },
       });
+      let role: Role = Role.org_admin;
+
+      if (!organization) {
+        organization = await tx.organization.create({
+          data: { name: orgName },
+        });
+      } else {
+        role = Role.member;
+      }
 
       const user = await tx.user.create({
         data: {
@@ -42,7 +51,7 @@ export class AuthRepository {
         data: {
           organizationId: organization.id,
           userId: user.id,
-          role: Role.org_admin,
+          role,
         },
       });
 

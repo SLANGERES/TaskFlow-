@@ -18,6 +18,12 @@ const filterQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).optional(),
   cursor: z.string().uuid('Invalid cursor UUID').optional(),
+  q: z.string().optional(),
+});
+
+const bulkStatusSchema = z.object({
+  taskIds: z.array(z.string().uuid('Invalid task ID format')).min(1, 'At least one task ID is required'),
+  status: z.nativeEnum(Status),
 });
 
 export class TaskController {
@@ -48,6 +54,7 @@ export class TaskController {
       assigneeId: query.assigneeId,
       dueDateStart: query.dueDateStart,
       dueDateEnd: query.dueDateEnd,
+      q: query.q,
     };
 
     const pagination = {
@@ -89,5 +96,12 @@ export class TaskController {
     const context = request.tenantContext!;
     await this.taskService.unassignTask(id, userId, context);
     return reply.status(204).send();
+  };
+
+  bulkUpdateStatus = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { taskIds, status } = bulkStatusSchema.parse(request.body);
+    const context = request.tenantContext!;
+    const batch = await this.taskService.bulkUpdateStatus(taskIds, status, context);
+    return reply.send(batch);
   };
 }

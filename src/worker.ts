@@ -3,6 +3,7 @@ import redis from './infrastructure/redis/redis.js';
 import prisma from './infrastructure/database/prisma.js';
 import { OutboxRepository } from './infrastructure/queue/outbox.repository.js';
 import { startOutboxPoller } from './infrastructure/queue/outbox-poller.js';
+import { sendEmail } from './infrastructure/mail/mailer.js';
 
 const outboxRepository = new OutboxRepository();
 
@@ -33,8 +34,13 @@ const worker = new Worker(
         throw new Error(`Invalid assignment context: user or task not found. User: ${userId}, Task: ${taskId}`);
       }
 
-      // Mock sending email by logging
-      console.log(`✉️  [Email Sent] To: ${user.email} | Subject: Task Assigned | Body: You have been assigned to task "${task.title}".`);
+      // Send email via NodeMailer SMTP
+      await sendEmail({
+        to: user.email,
+        subject: `Task Assigned: ${task.title}`,
+        text: `Hello,\n\nYou have been assigned to task "${task.title}".\n\nBest,\nTaskFlow Team`,
+        html: `<p>Hello,</p><p>You have been assigned to task "<strong>${task.title}</strong>".</p><p>Best,<br>TaskFlow Team</p>`,
+      });
     } else {
       throw new Error(`Unknown job type: ${job.name}`);
     }
@@ -45,6 +51,10 @@ const worker = new Worker(
   {
     connection: redis,
     concurrency: 2,
+    limiter: {
+      max: 50,
+      duration: 60000,
+    },
   }
 );
 

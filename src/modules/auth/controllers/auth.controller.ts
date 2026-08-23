@@ -93,4 +93,19 @@ export class AuthController {
 
     return reply.status(200).send({ success: true });
   };
+
+  logoutAll = async (request: FastifyRequest, reply: FastifyReply) => {
+    const userId = request.tenantContext?.userId;
+    if (!userId) {
+      return reply.status(401).send({ error: 'Unauthorized' });
+    }
+
+    await this.authService.logoutAllDevices(userId);
+
+    reply.clearCookie('refreshToken', {
+      path: '/auth',
+    });
+
+    return reply.status(200).send({ success: true });
+  };
 }

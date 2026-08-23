@@ -13,6 +13,7 @@ export class ProjectRepository {
       where: {
         id,
         organizationId,
+        deletedAt: null,
       },
     });
   }
@@ -21,6 +22,7 @@ export class ProjectRepository {
     return prisma.project.findMany({
       where: {
         organizationId,
+        deletedAt: null,
       },
       take: limit,
       skip: offset,
@@ -34,12 +36,12 @@ export class ProjectRepository {
     return prisma.project.count({
       where: {
         organizationId,
+        deletedAt: null,
       },
     });
   }
 
   async update(id: string, organizationId: string, data: Partial<Project>): Promise<Project | null> {
-    // We check if the record exists first inside the tenant to prevent updates on other tenants
     const project = await this.findById(id, organizationId);
     if (!project) return null;
 
@@ -55,9 +57,12 @@ export class ProjectRepository {
     const project = await this.findById(id, organizationId);
     if (!project) return null;
 
-    return prisma.project.delete({
+    return prisma.project.update({
       where: {
         id,
+      },
+      data: {
+        deletedAt: new Date(),
       },
     });
   }

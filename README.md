@@ -22,6 +22,7 @@ Prisma Client / PostgreSQL
 ### 🔒 Strict Multi-Tenancy
 * **Spoof-Proof**: Every request context is resolved from the user's cryptographically signed JWT. The client-provided `orgId` is never trusted.
 * **Logical Isolation**: Every query in the repository tier strictly filters on `organizationId`. If a user attempts to read or modify a resource outside their tenant, they receive a `404 Not Found` rather than leaking existence.
+* **Soft Deletes**: Deleting projects or tasks updates `deleted_at` instead of removing database records. All standard queries automatically filter out soft-deleted records.
 
 ### 🔄 Database & Queue Consistency (Transactional Outbox)
 To solve the non-atomic nature of database commits and queue enqueues, this project implements the **Transactional Outbox Pattern**:
@@ -49,7 +50,15 @@ REDIS_URL="redis://localhost:6379"
 JWT_SECRET="super-secret-development-jwt-key-replace-in-production"
 JWT_REFRESH_SECRET="super-secret-development-refresh-jwt-key-replace-in-production"
 BCRYPT_SALT_ROUNDS=12
+
+# SMTP Configuration (For email notifications)
+SMTP_HOST="smtp.ethereal.email"
+SMTP_PORT=587
+SMTP_USER="your-smtp-username"
+SMTP_PASS="your-smtp-password"
+SMTP_FROM="noreply@taskflow.local"
 ```
+> **Tip for Local SMTP Testing**: You can sign up for a free developer inbox at [Ethereal Email](https://ethereal.email/) to get instant credentials, or spin up Maildev/Mailpit locally.
 
 ### 2. Install Dependencies
 ```bash
@@ -63,9 +72,9 @@ docker compose up -d postgres redis
 ```
 
 ### 4. Database Migrations & Client Generation
-Run migrations to create the database schema:
+Run the following to sync the database schema and generate the Prisma client:
 ```bash
-npx prisma migrate dev --name init
+npx prisma db push
 ```
 
 ### 5. Seed the Database
@@ -76,13 +85,13 @@ npm run prisma:seed
 
 ### 6. Run the REST API & BullMQ Worker
 
-- **Run REST API (Development Mode)**:
+* **Run REST API (Development Mode)**:
   ```bash
   npm run dev
   ```
   The API server will listen on `http://localhost:4000`.
 
-- **Run BullMQ Worker (Development Mode)**:
+* **Run BullMQ Worker (Processes email notifications and runs the outbox poller)**:
   ```bash
   npm run worker
   ```
@@ -105,42 +114,30 @@ npm run lint
 
 ---
 
-## 📂 Project Structure
-
-```
-src/
-  ├── app/
-  │     └── app.ts            # Fastify application setup
-  ├── config/
-  │     └── index.ts          # Environment configuration & Zod validations
-  ├── common/
-  │     ├── errors/           # Custom AppError classes
-  │     └── middleware/       # JWT auth, RBAC authorization, and error formatting
-  ├── infrastructure/
-  │     ├── database/         # Prisma client connection
-  │     ├── redis/            # Redis client
-  │     └── queue/            # BullMQ definition & transactional outbox poller
-  ├── modules/
-  │     ├── auth/             # Registration, login, and refresh token rotation logic
-  │     ├── projects/         # Projects CRUD with scope checks
-  │     ├── tasks/            # Tasks CRUD, filters, cursor pagination, and assignments
-  │     ├── comments/         # Task comments
-  │     └── dashboard/        # Organization metrics summary
-  ├── server.ts               # REST API entrypoint
-  └── worker.ts               # BullMQ worker entrypoint
-```
-
 ## 📖 Swagger Interactive API Docs & Postman Collection
 
-- **Swagger UI**: Once the API server is running, navigate to `http://localhost:4000/docs` to view the interactive OpenAPI documentation.
-- **Postman Collection**: Import the [`taskflow.postman_collection.json`](file:///Users/slangeres/Workspace/Assignment/taskflow.postman_collection.json) file located at the root of the project to test all endpoints.
+- **Swagger UI**: Once the API server is running, navigate to `http://localhost:4000/docs` to view the interactive OpenAPI documentation and test the routes directly from the browser.
+- **Postman Collection**: Import the `taskflow.postman_collection.json` file located at the root of the project to test all endpoints.
 
 ---
 
-## 🐋 Production Deployment (Docker Compose)
+## 📂 Key API Endpoints & New Features
 
-To build and boot the entire stack (Postgres + Redis + API + Worker) inside Docker:
-```bash
-docker compose up --build
-```
-This multi-stage Docker build produces small, lightweight production images.
+### Auth Endpoints
+* `POST /auth/register` - Create user and organization.
+* `POST /auth/login` - Authenticate credentials and return access + refresh tokens.
+* `POST /auth/refresh` - Refresh access tokens with token rotation and reuse detection.
+* `POST /auth/logout` - Revoke current refresh token.
+* `POST /auth/logout-all` [NEW] - Revoke all active refresh tokens for the user across all devices.
+
+### Tasks Endpoints
+* `GET /tasks` - Fetch and filter tasks. Supports full-text search using `?q=searchterm` (queries both title and description using PostgreSQL native text indexes).
+* `POST /tasks` - Create a task.
+* `PATCH /tasks/bulk-status` [NEW] - Update the status of multiple tasks simultaneously.
+* `POST /tasks/:id/assign` - Assign a user to a task (creates database record + schedules email dispatch atomically via outbox pattern).
+* `DELETE /tasks/:id` - Soft deletes the task.
+
+### Projects Endpoints
+* `GET /projects` - List organization projects.
+* `POST /projects` - Create a new project.
+* `DELETE /projects/:id` - Soft deletes the project.

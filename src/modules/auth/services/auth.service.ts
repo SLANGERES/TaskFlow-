@@ -113,6 +113,10 @@ export class AuthService {
     }
   }
 
+  async logoutAllDevices(userId: string) {
+    await this.authRepository.revokeAllTokensForUser(userId);
+  }
+
   private async generateTokens(userId: string, orgId: string, role: string) {
     const accessTokenPayload: JWTPayload = {
       sub: userId,

@@ -160,4 +160,8 @@ export class TaskService {
 
     return unassigned;
   }
+
+  async bulkUpdateStatus(taskIds: string[], status: any, context: TenantContext) {
+    return this.taskRepository.bulkUpdateStatus(taskIds, context.organizationId, status);
+  }
 }

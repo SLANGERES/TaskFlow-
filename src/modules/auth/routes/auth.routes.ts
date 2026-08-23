@@ -2,7 +2,9 @@ import { FastifyInstance } from 'fastify';
 import { AuthRepository } from '../repositories/auth.repository.js';
 import { AuthService } from '../services/auth.service.js';
 import { AuthController } from '../controllers/auth.controller.js';
+import { authenticate } from '../../../common/middleware/auth.middleware.js';
 
+// ... (keep schemas identical)
 const registerRouteSchema = {
   description: 'Register a new user and organization',
   tags: ['Auth'],
@@ -91,6 +93,17 @@ const logoutRouteSchema = {
   }
 };
 
+const logoutAllRouteSchema = {
+  description: 'Logout all devices (revoke all refresh tokens for user)',
+  tags: ['Auth'],
+  response: {
+    204: {
+      type: 'null',
+      description: 'Successfully logged out of all devices'
+    }
+  }
+};
+
 export async function authRoutes(fastify: FastifyInstance) {
   const repository = new AuthRepository();
   const service = new AuthService(repository);
@@ -111,4 +124,5 @@ export async function authRoutes(fastify: FastifyInstance) {
   fastify.post('/login', { ...authRateLimitConfig, schema: loginRouteSchema }, controller.login);
   fastify.post('/refresh', { ...authRateLimitConfig, schema: refreshRouteSchema }, controller.refresh);
   fastify.post('/logout', { schema: logoutRouteSchema }, controller.logout);
+  fastify.post('/logout-all', { preHandler: authenticate, schema: logoutAllRouteSchema }, controller.logoutAll);
 }

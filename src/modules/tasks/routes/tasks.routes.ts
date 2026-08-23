@@ -53,7 +53,8 @@ const listTasksRouteSchema = {
       dueDateEnd: { type: 'string', format: 'date-time' },
       limit: { type: 'integer', minimum: 1, maximum: 100, default: 50 },
       offset: { type: 'integer', minimum: 0, default: 0 },
-      cursor: { type: 'string', format: 'uuid' }
+      cursor: { type: 'string', format: 'uuid' },
+      q: { type: 'string', description: 'Full-text search query' }
     }
   },
   response: {
@@ -238,6 +239,32 @@ const unassignTaskRouteSchema = {
   }
 };
 
+const bulkStatusRouteSchema = {
+  description: 'Bulk update status of multiple tasks in the organization',
+  tags: ['Tasks'],
+  body: {
+    type: 'object',
+    required: ['taskIds', 'status'],
+    properties: {
+      taskIds: {
+        type: 'array',
+        items: { type: 'string', format: 'uuid' },
+        minItems: 1,
+        description: 'List of task IDs to update'
+      },
+      status: { type: 'string', enum: ['todo', 'in_progress', 'review', 'done'], description: 'New status' }
+    }
+  },
+  response: {
+    200: {
+      type: 'object',
+      properties: {
+        count: { type: 'integer', description: 'Number of updated tasks' }
+      }
+    }
+  }
+};
+
 export async function taskRoutes(fastify: FastifyInstance) {
   const repository = new TaskRepository();
   const assignmentRepository = new TaskAssignmentRepository();
@@ -249,6 +276,7 @@ export async function taskRoutes(fastify: FastifyInstance) {
 
   fastify.post('/', { schema: createTaskRouteSchema }, controller.create);
   fastify.get('/', { schema: listTasksRouteSchema }, controller.list);
+  fastify.patch('/bulk-status', { schema: bulkStatusRouteSchema }, controller.bulkUpdateStatus);
   fastify.get('/:id', { schema: getTaskRouteSchema }, controller.get);
   fastify.put('/:id', { schema: updateTaskRouteSchema }, controller.update);
   fastify.delete('/:id', { schema: deleteTaskRouteSchema }, controller.delete);

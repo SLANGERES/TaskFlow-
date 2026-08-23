@@ -28,12 +28,14 @@
     "fastify": "^4.28.1",
     "ioredis": "^5.4.1",
     "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^9.0.5",
     "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/bcrypt": "^5.0.2",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20.14.15",
+    "@types/nodemailer": "^8.0.1",
     "pino-pretty": "^11.2.2",
     "prisma": "^5.18.0",
     "tsx": "^4.17.0",

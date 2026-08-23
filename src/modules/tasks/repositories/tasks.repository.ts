@@ -8,6 +8,7 @@ export interface TaskFilters {
   assigneeId?: string;
   dueDateStart?: string;
   dueDateEnd?: string;
+  q?: string;
 }
 
 export class TaskRepository {
@@ -20,11 +21,12 @@ export class TaskRepository {
     priority?: any;
     dueDate?: Date | null;
   }): Promise<Task> {
-    // Verify that the project exists and belongs to the same organization
+    // Verify that the project exists, belongs to the same organization, and is not deleted
     const project = await prisma.project.findFirst({
       where: {
         id: data.projectId,
         organizationId: data.organizationId,
+        deletedAt: null,
       },
     });
 
@@ -42,6 +44,7 @@ export class TaskRepository {
       where: {
         id,
         organizationId,
+        deletedAt: null,
       },
       include: {
         assignments: {
@@ -74,6 +77,7 @@ export class TaskRepository {
 
     const where: Prisma.TaskWhereInput = {
       organizationId,
+      deletedAt: null,
     };
 
     if (filters.projectId) {
@@ -101,6 +105,14 @@ export class TaskRepository {
         dateFilter.lte = new Date(filters.dueDateEnd);
       }
       where.dueDate = dateFilter;
+    }
+    if (filters.q) {
+      // Use PostgreSQL full-text search operators via Prisma search syntax
+      const searchTerms = filters.q.trim().split(/\s+/).join(' & ');
+      where.OR = [
+        { title: { search: searchTerms } },
+        { description: { search: searchTerms } },
+      ];
     }
 
     const queryOptions: Prisma.TaskFindManyArgs = {
@@ -119,13 +131,13 @@ export class TaskRepository {
         },
       },
       orderBy: {
-        id: 'asc', // Stable ordering for cursor pagination
+        id: 'asc',
       },
     };
 
     if (cursor) {
       queryOptions.cursor = { id: cursor };
-      queryOptions.skip = 1; // Skip the cursor element itself
+      queryOptions.skip = 1;
     } else if (offset !== undefined) {
       queryOptions.skip = offset;
     }
@@ -136,6 +148,7 @@ export class TaskRepository {
   async count(organizationId: string, filters: TaskFilters = {}): Promise<number> {
     const where: Prisma.TaskWhereInput = {
       organizationId,
+      deletedAt: null,
     };
 
     if (filters.projectId) {
@@ -163,6 +176,13 @@ export class TaskRepository {
         dateFilter.lte = new Date(filters.dueDateEnd);
       }
       where.dueDate = dateFilter;
+    }
+    if (filters.q) {
+      const searchTerms = filters.q.trim().split(/\s+/).join(' & ');
+      where.OR = [
+        { title: { search: searchTerms } },
+        { description: { search: searchTerms } },
+      ];
     }
 
     return prisma.task.count({ where });
@@ -184,9 +204,25 @@ export class TaskRepository {
     const task = await this.findById(id, organizationId);
     if (!task) return null;
 
-    return prisma.task.delete({
+    return prisma.task.update({
       where: {
         id,
+      },
+      data: {
+        deletedAt: new Date(),
+      },
+    });
+  }
+
+  async bulkUpdateStatus(ids: string[], organizationId: string, status: any) {
+    return prisma.task.updateMany({
+      where: {
+        id: { in: ids },
+        organizationId,
+        deletedAt: null,
+      },
+      data: {
+        status,
       },
     });
   }
